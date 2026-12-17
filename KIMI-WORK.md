@@ -12,7 +12,7 @@
 
 See which Kimi Work sessions need your approval or just finished, alongside your Orca agents. Two sessions in the same project get two chips.
 
-**This local edition (`0.16.0-local.3`) reads Kimi Work files on your Mac.** The [README](README.md) and its **Open in Orca** link are for the original Looknme Dam 0.16.0.
+**This local edition (`0.16.1-local.3`) reads Kimi Work files on your Mac.** The [README](README.md) and its **Open in Orca** link are for the original Looknme Dam 0.16.1.
 
 ### Install
 
@@ -73,7 +73,7 @@ The panel shows project names and titles. Kimi notifications leave out names, ti
 
 在同一个侧边栏里查看 Orca 智能体和 Kimi Work 会话，看看谁在等你批准，谁刚刚完成。同一个项目里的两个会话会显示为两张卡片。
 
-**这个本地修改版（`0.16.0-local.3`）会读取 Mac 上的 Kimi Work 文件。** [原版说明](README.zh-CN.md)和其中的 **Open in Orca** 链接对应 Looknme Dam 0.16.0。
+**这个本地修改版（`0.16.1-local.3`）会读取 Mac 上的 Kimi Work 文件。** [原版说明](README.zh-CN.md)和其中的 **Open in Orca** 链接对应 Looknme Dam 0.16.1。
 
 ### 安装
 
@@ -134,7 +134,7 @@ Orca 的 Node 工作器（`trusted-worker`）以当前用户身份运行，只�
 
 나를 기다리거나 방금 끝난 Kimi Work 세션을 Orca 에이전트와 한곳에서 봅니다. 같은 프로젝트에서 세션 두 개를 열면 칩도 두 개가 보입니다.
 
-**이 로컬 버전(`0.16.0-local.3`)은 Mac에 있는 Kimi Work 파일을 읽습니다.** [원본 설명](README.ko.md)과 그 안의 **Open in Orca** 링크는 Looknme Dam 0.16.0용입니다.
+**이 로컬 버전(`0.16.1-local.3`)은 Mac에 있는 Kimi Work 파일을 읽습니다.** [원본 설명](README.ko.md)과 그 안의 **Open in Orca** 링크는 Looknme Dam 0.16.1용입니다.
 
 ### 설치
 

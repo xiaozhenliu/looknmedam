@@ -44,12 +44,12 @@ function fixture() {
   CLI.openKimi = async () => { launches++; return true }
   const tabs = [
     { tabId: 'front', title: 'Other', panes: { handle: 'other' } },
-    { tabId: 'back', title: 'Renamed tab', panes: { handle: 'a', title: 'Native' } }
+    { tabId: 'back', title: 'Renamed tab', panes: { handle: 'a', leafId: 'l', title: 'Native' } }
   ]
-  CLI.run = async () => ({
-    ok: true,
-    json: { ok: true, result: { terminals: [], visualLayouts: [{ root: { activeTabId: 'front', tabs } }] } }
-  })
+  // `orca agent list` gives tab names since 0.16.1; `orca terminal list` gives the layout
+  CLI.run = async (args) => args[0] === 'agent'
+    ? { ok: true, json: { ok: true, result: { truncated: false, agents: [{ kind: 'terminal', paneKey: 'back:l', title: 'Renamed tab' }] } } }
+    : { ok: true, json: { ok: true, result: { terminals: [], visualLayouts: [{ root: { activeTabId: 'front', tabs } }] } } }
   const start = async () => {
     const worker = await mountWorker({ default: (orca: OrcaWorkerApi) => activate(orca, root), deactivate }, { host })
     await worker.request('sessions.get')
