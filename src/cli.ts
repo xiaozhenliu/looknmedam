@@ -135,4 +135,11 @@ export function createRunner(deps: RunnerDeps): (args: readonly string[]) => Pro
 }
 
 /** `orca <args>` 를 실행해 JSON 을 돌려준다 (실제 process·파일·execFile) */
-export const runOrca = createRunner({ env: proc, exists: (p) => existsSync(p) === true, execFile: execFile as ExecFileLike })
+const system: RunnerDeps = { env: proc, exists: (p) => existsSync(p) === true, execFile: execFile as ExecFileLike }
+export const runOrca = createRunner(system)
+
+// Kimi 3.2.33 routes external Work links to openPage. No session or log data goes to Launch Services.
+export async function openKimiWork(): Promise<boolean> {
+  return proc().platform === 'darwin' &&
+    (await exec(system, '/usr/bin/open', ['-a', '/Applications/Kimi.app', 'kimi-work://home'], false, undefined)).ok
+}

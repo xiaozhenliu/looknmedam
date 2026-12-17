@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "looknmedam-kimi-work",
   "name": "Looknme Dam + Kimi Work",
-  "version": "0.16.1-local.1",
-  "description": "Local edition of Looknme Dam. Shows Orca agents and Kimi Work desktop sessions in one sidebar. On macOS the worker reads Kimi Work status and conversation metadata locally and notifies you when a running turn completes.",
+  "version": "0.16.1-local.2",
+  "description": "Local edition of Looknme Dam. Shows Orca agents and Kimi Work sessions in one sidebar. On macOS, checks local status and event metadata for permission requests and completions. Kimi cards open the Work page.",
   "author": { "name": "meteorpark", "url": "https://github.com/meteorpark" },
   "license": "MIT",
   "repository": "https://github.com/meteorpark/looknmedam",
@@ -75,7 +75,7 @@
       {
         "key": "notifyWaiting",
         "title": "Notify when approval is needed",
-        "description": "Show a desktop notification when an agent starts waiting for your approval, or stops on a failure (shown as Stopped).",
+        "description": "Notify for Orca approvals, Orca failures and pending Kimi Work permission requests.",
         "type": "boolean",
         "default": true
       },

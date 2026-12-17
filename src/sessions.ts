@@ -39,6 +39,8 @@ export type Row = {
   chat?: boolean
   /** 외부 앱의 세션은 Orca 터미널·워크스페이스로 이동할 수 없다 */
   external?: 'kimi-work'
+  /** A question or generic wait in Kimi Work, with no confirmed permission request. */
+  awaitingInput?: boolean
   /** 승인 대기일 때 터미널 마지막 몇 줄 (무엇을 묻는지) */
   preview?: string[]
   /** 작업 중인데 실제로는 답이 끝나고 백그라운드 셸만 돌고 있으면 그 셸 개수 (터미널 맨 아래 줄로 추정) */
@@ -176,7 +178,7 @@ export function displayTitle(row: Row, lang: Lang): string {
 
 /** 완료·멈춤·확인함 세션이 보관 기간을 넘겼는지 (넘기면 목록에서 뺀다) */
 export function expired(row: Row, now: number, keepMs: number): boolean {
-  return (row.state === 'done' || row.state === 'unknown') && keepMs > 0 && now - row.since > keepMs
+  return (row.state === 'done' || (row.state === 'unknown' && !row.awaitingInput)) && keepMs > 0 && now - row.since > keepMs
 }
 
 /** 가장 오래 기다린 승인 대기 세션 (없으면 undefined) */
@@ -260,7 +262,7 @@ export function cut(text: string, max: number): string {
 /** 상태 표시줄 문구. 승인 대기가 있으면 그 세션 이름을, 없으면 개수를 보여 준다 */
 export function statusLine(rows: readonly Row[], c: Counts, lang: Lang): string {
   const first = oldestWaiting(rows)
-  if (first) return t(lang).statusWaiting(cut(displayTitle(first, lang), 18), Math.max(0, c.waiting - 1))
+  if (first) return t(lang).statusWaiting(first.external ? 'Kimi Work' : cut(displayTitle(first, lang), 18), Math.max(0, c.waiting - 1))
   return statusText(c, lang, rows.filter(isBackground).length)
 }
 

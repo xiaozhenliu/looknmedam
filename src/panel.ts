@@ -133,6 +133,7 @@ body.set-open #set { margin:0; padding:0; border:0; border-radius:0; background:
 .side { flex:none; align-self:center; display:flex; align-items:center; gap:6px; height:22px; margin-left:4px; }
 .st-waiting .side { align-self:flex-start; margin-top:3px; }
 .sub { display:flex; min-width:0; overflow:hidden; font-size:10.5px; color:var(--muted); white-space:nowrap; }
+.kimi-open { margin-top:2px; color:var(--work-fg); font-size:11px; }
 /* 좁아지면 긴 프로젝트 이름의 앞쪽(끝 10글자 .pt 는 남김) → 워크스페이스·짧은 프로젝트 이름(끝) 순서로 줄인다.
    채팅·시간은 줄이지 않는다 */
 .sub .ph { min-width:1.2em; flex:0 1000 auto; overflow:hidden; text-overflow:ellipsis; }
@@ -341,17 +342,25 @@ function optimistic(key: string, change: 'seen' | 'hide'): void {
 
 /** 칩을 누르면 바로 눌림 표시 → 이동. 이동이 안 되면 목록을 다시 받아 원래대로 */
 async function openSession(key: string): Promise<void> {
-  optimistic(key, 'seen')
+  const external = rows.find((r) => r.key === key)?.external
+  if (!external) optimistic(key, 'seen')
   const chip = () => document.querySelector<HTMLElement>(`[data-open="${CSS.escape(key)}"]`)
   chip()?.classList.add('opening')
   try {
     const { opened } = await orca.plugin.request('session.open', { key })
-    if (!opened) void load('sessions.get')
+    if (opened) {
+      $('err').style.display = 'none'
+      return
+    }
   } catch {
-    void load('sessions.get')
+    // A worker restart can reject the request before it returns a result.
   } finally {
     chip()?.classList.remove('opening')
   }
+  if (external) {
+    $('err').textContent = m.moveFailed('Kimi Work')
+    $('err').style.display = 'block'
+  } else void load('sessions.get')
 }
 
 
@@ -710,7 +719,7 @@ document.addEventListener('keydown', (ev) => {
   const chip = t.closest?.<HTMLElement>('[data-open]')
   if (chip && (ev.key === 'Enter' || ev.key === ' ')) {
     ev.preventDefault()
-    void openSession(chip.dataset.open as string)
+    if (!ev.repeat) void openSession(chip.dataset.open as string)
   }
 })
 

@@ -30,6 +30,8 @@ type Messages = {
   openTerminal: string
   openWorkspace: string
   external: string
+  kimiOpened: string
+  kimiInput: string
   unknown: string
   markSeen: string
   remove: string
@@ -54,6 +56,7 @@ type Messages = {
   notifyWaiting: string
   notifyDone: string
   kimiDoneBody: string
+  kimiWaitingBody: string
   /** 실패·중단으로 끝난 세션 알림 (승인 알림 설정을 따른다) */
   notifyStopped: string
   movedTo: (title: string) => string
@@ -113,7 +116,9 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: "Another tab in the workspace you're viewing",
     openTerminal: 'Click to go to this terminal',
     openWorkspace: 'Click to open this workspace',
-    external: 'View this session in Kimi Work',
+    external: 'Open Kimi Work',
+    kimiOpened: 'Opened Kimi Work. Select the session by its title.',
+    kimiInput: 'Waiting for input',
     unknown: 'Unknown',
     markSeen: 'Mark as seen',
     remove: 'Remove from list',
@@ -135,6 +140,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyWaiting: 'Needs approval',
     notifyDone: 'Done',
     kimiDoneBody: 'View the finished session in Looknme Dam.',
+    kimiWaitingBody: 'Open Looknme Dam → Approval and select the Kimi Work card. Choose the matching title in Kimi Work.',
     notifyStopped: 'Stopped',
     movedTo: (t) => `Went to: ${t}`,
     moveFailed: (t) => `Could not go to: ${t}`,
@@ -165,7 +171,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     keepMore: 'One day more',
     notifyTitle: 'Notifications',
     notifyWaitingLabel: 'When approval is needed',
-    notifyWaitingHint: 'Also when an agent stops on a failure.',
+    notifyWaitingHint: 'Includes Kimi Work permission requests and Orca agent failures.',
     notifyDoneLabel: 'When an Orca agent is done',
     notifyDoneHint: 'Can be frequent with many sessions.',
     notifyKimiDoneLabel: 'When Kimi Work is done',
@@ -186,7 +192,9 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: '보고 있는 워크스페이스의 다른 탭',
     openTerminal: '누르면 이 터미널로 이동',
     openWorkspace: '누르면 이 워크스페이스를 엶',
-    external: '이 세션은 Kimi Work에서 확인하세요',
+    external: 'Kimi Work 열기',
+    kimiOpened: 'Kimi Work를 열었어요. 제목이 일치하는 세션을 선택하세요.',
+    kimiInput: '입력 대기',
     unknown: '상태 모름',
     markSeen: '읽음 처리 (확인함으로 옮기기)',
     remove: '목록에서 빼기',
@@ -208,6 +216,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyWaiting: '승인 필요',
     notifyDone: '완료',
     kimiDoneBody: '완료된 세션을 Looknme Dam에서 확인하세요.',
+    kimiWaitingBody: 'Looknme Dam → 승인에서 Kimi Work 카드를 누른 뒤 같은 제목의 세션을 선택하세요.',
     notifyStopped: '멈춤',
     movedTo: (t) => `승인 대기로 이동: ${t}`,
     moveFailed: (t) => `이동하지 못했어요: ${t}`,
@@ -238,7 +247,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     keepMore: '하루 늘리기',
     notifyTitle: '알림',
     notifyWaitingLabel: '승인이 필요할 때',
-    notifyWaitingHint: '실패로 멈췄을 때도 알려요.',
+    notifyWaitingHint: 'Kimi Work 권한 요청과 Orca 에이전트 실패도 알려요.',
     notifyDoneLabel: 'Orca 에이전트가 완료했을 때',
     notifyDoneHint: '세션이 많으면 자주 올 수 있어요.',
     notifyKimiDoneLabel: 'Kimi Work가 완료했을 때',
@@ -259,7 +268,9 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: '正在查看的工作区中的其他标签页',
     openTerminal: '点击跳转到此终端',
     openWorkspace: '点击打开此工作区',
-    external: '请在 Kimi Work 中查看此会话',
+    external: '打开 Kimi Work',
+    kimiOpened: '已打开 Kimi Work，请按标题选择会话。',
+    kimiInput: '等待输入',
     unknown: '状态未知',
     markSeen: '标记为已查看',
     remove: '从列表中移除',
@@ -281,6 +292,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyWaiting: '需要批准',
     notifyDone: '已完成',
     kimiDoneBody: '请在 Looknme Dam 侧栏查看已完成的会话。',
+    kimiWaitingBody: '在 Looknme Dam 侧栏的「待批准」中点击 Kimi Work 卡片，再按标题选择会话。',
     notifyStopped: '已停止',
     movedTo: (t) => `已跳转：${t}`,
     moveFailed: (t) => `无法跳转：${t}`,
@@ -311,7 +323,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     keepMore: '增加一天',
     notifyTitle: '通知',
     notifyWaitingLabel: '需要批准时',
-    notifyWaitingHint: '因失败而停止时也会通知。',
+    notifyWaitingHint: '包括 Kimi Work 权限请求和 Orca 智能体失败提醒。',
     notifyDoneLabel: 'Orca 智能体完成时',
     notifyDoneHint: '会话多时可能会很频繁。',
     notifyKimiDoneLabel: 'Kimi Work 完成时',
@@ -332,7 +344,9 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: '表示中のワークスペースの別のタブ',
     openTerminal: 'クリックでこのターミナルへ移動',
     openWorkspace: 'クリックでこのワークスペースを開く',
-    external: 'このセッションは Kimi Work で確認してください',
+    external: 'Kimi Work を開く',
+    kimiOpened: 'Kimi Work を開きました。タイトルを確認してセッションを選んでください。',
+    kimiInput: '入力待ち',
     unknown: '状態不明',
     markSeen: '確認済みにする',
     remove: 'リストから外す',
@@ -354,6 +368,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyWaiting: '承認が必要',
     notifyDone: '完了',
     kimiDoneBody: '完了したセッションは Looknme Dam で確認できます。',
+    kimiWaitingBody: 'Looknme Dam の「承認」で Kimi Work カードを開き、同じタイトルのセッションを選んでください。',
     notifyStopped: '停止',
     movedTo: (t) => `移動しました: ${t}`,
     moveFailed: (t) => `移動できません: ${t}`,
@@ -384,7 +399,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     keepMore: '1 日増やす',
     notifyTitle: '通知',
     notifyWaitingLabel: '承認が必要なとき',
-    notifyWaitingHint: '失敗で止まったときも通知します。',
+    notifyWaitingHint: 'Kimi Work の権限リクエストと Orca エージェントの失敗も通知します。',
     notifyDoneLabel: 'Orca のエージェントが完了したとき',
     notifyDoneHint: 'セッションが多いと頻繁になることがあります。',
     notifyKimiDoneLabel: 'Kimi Work が完了したとき',

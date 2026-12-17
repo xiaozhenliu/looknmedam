@@ -6,9 +6,9 @@
 //  - 전체 다시 읽기(sync)는 한 번에 하나만 돌고, 도는 중에 들어온 요청은 끝난 뒤 한 번으로 합친다
 //  - 패널·상태 표시줄·저장은 바뀐 것만, 1초씩 모아서 보낸다
 import type { OrcaWorkerApi } from 'orca/worker'
-import { runOrca } from './cli'
+import { openKimiWork, runOrca } from './cli'
 import { langOf, t, type Lang } from './i18n'
-import { KIMI_PREFIX, KIMI_ROOT, watchKimi } from './kimi'
+import { KIMI_PREFIX, KIMI_ROOT, watchKimi, type Approvals } from './kimi'
 import type { Snapshot } from './protocol'
 import {
   backgroundShells,
@@ -44,6 +44,7 @@ const STOPPED = 'stopped'
 /** 패널이 알려 준 Orca UI 언어 (워커에는 언어 정보가 없다) */
 const LOCALE = 'locale'
 const KIMI_RUNNING = 'kimiRunning'
+const KIMI_APPROVALS = 'kimiApprovals'
 /** 채팅 행 key → Orca 의 paneKey (이벤트로만 알 수 있다). 워커가 다시 시작해도 채팅 이름이 바로 붙게 저장한다 */
 const PANES = 'panes'
 const DAY_MS = 86_400_000
@@ -97,7 +98,7 @@ export const TIMING = {
   frontStopAfter: 100
 }
 /** orca 명령 실행. 테스트가 바꿔 낀다 */
-export const CLI = { run: runOrca }
+export const CLI = { run: runOrca, openKimi: openKimiWork }
 const LAYOUT_ARGS = ['terminal', 'list', '--include-visual-layouts', '--json', '--limit', '100'] as const
 /** 탭 표시 이름 (터미널·채팅 에이전트의 title) */
 const NAME_ARGS = ['agent', 'list', '--json'] as const
@@ -314,15 +315,19 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
     keepMs = days * DAY_MS
   }
 
-  const notify = async (kind: 'waiting' | 'stopped' | 'done', row: Row) => {
-    const settings = await orca.settings.get().catch(() => ({ notifyKimiDone: false }) as Record<string, unknown>)
+  const notify = async (kind: 'waiting' | 'stopped' | 'done', row: Row, requests?: string[]) => {
+    const settings = await orca.settings.get().catch(() => ({ notifyKimiDone: false, notifyWaiting: !row.external }) as Record<string, unknown>)
     // 멈춤은 사람이 봐야 하는 일이라 승인 알림 설정을 따른다 (완료 알림은 기본으로 꺼져 있다)
-    const on = row.external ? kind === 'done' && settings.notifyKimiDone !== false
-      : kind === 'done' ? settings.notifyDone === true : settings.notifyWaiting !== false
+    const on = kind !== 'done' ? settings.notifyWaiting !== false
+      : row.external ? settings.notifyKimiDone !== false : settings.notifyDone === true
     if (!on || stopped) return
+    if (requests) {
+      kimi?.refresh(false)
+      if (!requests.some((id) => pending.get(row.key)?.ids.includes(id))) return
+    }
     const m = t(lang)
     const head = kind === 'waiting' ? m.notifyWaiting : kind === 'stopped' ? m.notifyStopped : m.notifyDone
-    const body = row.external ? m.kimiDoneBody : displayTitle(row, lang)
+    const body = row.external ? (kind === 'waiting' ? m.kimiWaitingBody : m.kimiDoneBody) : displayTitle(row, lang)
     await orca.host
       .call('notifications.show', { title: `${head} — ${row.workspaceName || m.currentWorkspace}`, body })
       .catch(() => {})
@@ -359,7 +364,7 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
       ...(background ? { background } : {}),
       ...(isStopped ? { stopped: true } : {}),
       dismissed: isDismissed,
-      since: changed || !prev ? next.since : prev.since
+      since: changed || !prev || (next.external && next.state === 'waiting') ? next.since : prev.since
     }
     rows.set(row.key, row)
     if (!row.dismissed) dismissed.delete(row.key)
@@ -856,12 +861,16 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
     }
   }
 
-  // Kimi Work reports snapshots, not Orca events. Persist only unfinished turn ids across worker restarts.
+  // Persist only digests. Keep resolved ids for the rest of this turn, including muted requests.
   const armed = new Set<string>()
+  const announced: Approvals = new Map()
+  let approvalsLoaded = false
+  let pending: Approvals = new Map()
   let lastArmed = '[]'
   let saving = Promise.resolve()
-  const updateKimi = (next: Row[], completed: Set<string>) => {
+  const updateKimi = (next: Row[], completed: Set<string>, approvals: Approvals) => {
     if (stopped) return
+    pending = approvals
     if (next.length) kimiLoaded = true
     const keys = [...armed].sort()
     const sig = JSON.stringify(keys)
@@ -881,11 +890,29 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
         continue
       }
       // SQLite's updated_at_ms may lag a live change. Use it only as the initial age.
-      if (completed.has(row.key) || (prev && prev.state !== 'unknown' && prev.state !== row.state)) row.since = Date.now()
+      if (row.state !== 'waiting' && (completed.has(row.key) || (prev && prev.state !== 'unknown' && prev.state !== row.state))) row.since = Date.now()
       if (prev?.state === 'unknown') rows.delete(row.key)
       settleMarks(row.key, row.state, row.since)
       apply(row)
       if (completed.has(row.key)) void saving.then(() => notify('done', row))
+      const current = approvals.get(row.key)
+      if (!current || !approvalsLoaded) continue
+      const last = announced.get(row.key)
+      const seenIds = last?.turn === current.turn ? last.ids : []
+      const fresh = current.ids.filter((id) => !seenIds.includes(id))
+      if (!fresh.length) continue
+      const mark = { turn: current.turn, ids: [...seenIds, ...fresh] }
+      announced.set(row.key, mark)
+      saving = saving.then(async () => {
+        await orca.storage.set(KIMI_APPROVALS, Object.fromEntries(announced))
+        if (pending.get(row.key)?.turn === mark.turn) await notify('waiting', row, fresh)
+      }).catch(() => {
+        if (announced.get(row.key) === mark) {
+          if (last) announced.set(row.key, last)
+          else announced.delete(row.key)
+        }
+        logError('Kimi Work: could not save approval marks')
+      })
     }
     for (const [key, row] of rows) if (row.external && !seen.has(key)) rows.delete(key)
     saveDismissed()
@@ -1058,6 +1085,18 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
     kimiRoot && orca.storage.get(KIMI_RUNNING).then((v) => {
       if (Array.isArray(v)) for (const k of v) if (typeof k === 'string' && k.startsWith(KIMI_PREFIX)) armed.add(k)
       lastArmed = JSON.stringify([...armed].sort())
+    }),
+    kimiRoot && orca.storage.get(KIMI_APPROVALS).then((v) => {
+      approvalsLoaded = true
+      if (!v || typeof v !== 'object') return
+      const digest = (x: unknown): x is string => typeof x === 'string' && /^kimi-work:[a-f0-9]{64}$/.test(x)
+      for (const [key, mark] of Object.entries(v)) {
+        if (!mark || typeof mark !== 'object' || Array.isArray(mark)) continue
+        const { turn, ids } = mark
+        if (digest(key) && digest(turn) && Array.isArray(ids) && ids.every(digest)) {
+          announced.set(key, { turn, ids })
+        }
+      }
     }),
     orca.storage.get(DISMISSED).then((v) => {
       if (Array.isArray(v)) {
@@ -1244,7 +1283,7 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
 
   /** 그 세션의 터미널로 이동 (안 되면 워크스페이스를 연다). 열면 완료 표시는 지운다 */
   const openRow = async (row: Row): Promise<boolean> => {
-    if (row.external) return false
+    if (row.external) return CLI.openKimi()
     let opened = false
     try {
       if (row.terminalId) opened = (await orca.host.call('terminal.focus', { terminalId: row.terminalId })).focused
@@ -1300,12 +1339,14 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
   /** 가장 오래 기다린 승인 세션으로 이동 */
   const openNextWaiting = async (): Promise<{ row: Row | null; opened: boolean }> => {
     await settled()
-    const row = oldestWaiting([...rows.values()].filter((r) => !r.external)) ?? null
+    kimi?.refresh(false)
+    const row = oldestWaiting(visible()) ?? null
     return { row, opened: row ? await openRow(row) : false }
   }
   const moveMessage = ({ row, opened }: { row: Row | null; opened: boolean }) => {
     const m = t(lang)
     if (!row) return m.noneWaiting
+    if (row.external) return opened ? m.kimiOpened : m.moveFailed('Kimi Work')
     const title = displayTitle(row, lang)
     return opened ? m.movedTo(title) : m.moveFailed(title)
   }

@@ -40,8 +40,9 @@ export function subHtml(row: Row, now: number, lang: Lang): string {
   const project = row.project?.trim() ?? ''
   const [head, tail] = splitProject(project)
   const pj = project && project !== workspace
-    ? `<span class="ph${tail ? '' : ' short'}">${esc(head)}</span>${tail ? `<span class="pt">${esc(tail)}</span>` : ''}<span class="sep">›</span>`
+    ? `<span class="ph${tail ? '' : ' short'}">${esc(head)}</span>${tail ? `<span class="pt">${esc(tail)}</span>` : ''}<span class="sep">${row.external ? '·' : '›'}</span>`
     : ''
+  if (row.external) return `<span class="sub">${pj}<span class="rest">${ago(row.since, now, lang)}</span></span><span class="kimi-open">${esc(m.external)} ↗</span>`
   // 보고 있는 곳: 눈 아이콘은 aria-hidden 이라 화면 낭독기에는 워크스페이스 이름 뒤에 글자로 알린다 (화면에는 안 보임).
   // 다른 터미널 탭 뒤에 있는 세션(behind)은 '다른 탭'으로 알린다
   const viewing = row.here ? `<span class="sr"> (${esc(row.behind ? m.viewingOther : m.viewing)})</span>` : ''
@@ -59,7 +60,7 @@ export function chipHtml(row: Row, now: number, art: Art, lang: Lang): string {
   const workspace = row.workspaceName || m.currentWorkspace
   // 백그라운드 셸만 도는 작업 중: 회색 칩, 쉬는 캐릭터
   const bg = isBackground(row)
-  const label = bg ? m.background(row.background as number) : cat === 'unknown' ? m.unknown : m.state[cat]
+  const label = bg ? m.background(row.background as number) : cat === 'unknown' ? (row.awaitingInput ? m.kimiInput : m.unknown) : m.state[cat]
   const look = bg ? 'bg' : cat === 'unknown' ? 'idle' : cat
   const picture = look === 'bg' ? art.idle : art[look]
   const place = row.project && row.project !== workspace ? `${row.project} › ${workspace}` : workspace
@@ -68,7 +69,7 @@ export function chipHtml(row: Row, now: number, art: Art, lang: Lang): string {
   const where = row.here ? `${behind ? m.viewingOther : m.viewing}\n` : ''
   const hint = row.external ? m.external : row.chat ? m.openWorkspace : m.openTerminal
   const tip = esc(`${title}\n${place} · ${label} · ${ago(row.since, now, lang)}\n${where}${hint}`)
-  const open = row.external ? '' : ` data-open="${key}" role="button" tabindex="0"`
+  const open = ` data-open="${key}" role="button" tabindex="0"`
   // 완료·멈춤: ✓(확인함으로) · 완료·멈춤·확인함: ×(목록에서 지우기)
   const finished = cat === 'done' || cat === 'stopped'
   const actions =
