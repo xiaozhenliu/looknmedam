@@ -378,3 +378,38 @@ test('Kimi Work publishes in the background and never treats inactivity or a tit
     await w.deactivate()
   } finally { await f.close() }
 })
+
+test('Kimi log is private, bounded across sessions, and reset by worker restart', async () => {
+  const f = fixture()
+  try {
+    const { a } = f.wires()
+    f.write({ a: 'running' })
+    const w = await f.start()
+    const log = () => w.request('kimi.log')
+    assert.deepEqual(await log(), [])
+    writeFileSync(a, prompt(1) + request('approval_PRIVATE', 1))
+    f.write({ a: 'running', b: '/PRIVATE/path' })
+    await w.request('sessions.refresh')
+    await w.request('sessions.refresh')
+    const entries = await log()
+    assert.equal(entries.length, 2)
+    assert.ok(entries.some(e => e.raw === 'running' && e.state === 'waiting' && e.reason === 'approval'))
+    assert.ok(entries.some(e => e.raw === 'other'))
+    assert.ok(entries.every(e => /^[a-f0-9]{12}$/.test(e.session)))
+    assert.ok(!/PRIVATE|project|Task|Native|kimi-work/.test(JSON.stringify(entries)))
+    for (let i = 0; i < 101; i++) {
+      const status = i % 2 ? 'blocked' : 'waiting'
+      f.write({ a: status, b: status })
+      await w.request('sessions.refresh')
+    }
+    const full = await log()
+    assert.equal(full.length, 200)
+    assert.equal(full[0].raw, 'waiting')
+    assert.equal(full[199].raw, 'blocked')
+    assert.deepEqual(await log(), full)
+    await w.deactivate()
+    assert.deepEqual(await (await f.start()).request('kimi.log'), [])
+  } finally {
+    await f.close()
+  }
+})

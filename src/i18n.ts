@@ -62,6 +62,8 @@ type Messages = {
   movedTo: (title: string) => string
   moveFailed: (title: string) => string
   noneWaiting: string
+  kimiLog: string
+  kimiLogEmpty: string
   settings: string
   orderTitle: string
   orderHint: string
@@ -146,6 +148,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     moveFailed: (t) => `Could not go to: ${t}`,
     noneWaiting: 'No session is waiting for approval',
     settings: 'Settings',
+    kimiLog: 'Kimi Work status log',
+    kimiLogEmpty: 'No status changes yet',
     orderTitle: 'Order',
     orderHint: 'Order of the tabs, and of the chips under All.',
     moveUp: (w) => `Move ${w} up`,
@@ -222,6 +226,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     moveFailed: (t) => `이동하지 못했어요: ${t}`,
     noneWaiting: '승인을 기다리는 세션이 없어요',
     settings: '설정',
+    kimiLog: 'Kimi Work 상태 기록',
+    kimiLogEmpty: '아직 상태 변경이 없습니다',
     orderTitle: '순서',
     orderHint: '위쪽 탭과 전체 목록에 보이는 순서예요.',
     moveUp: (w) => `${w} 위로`,
@@ -298,6 +304,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     moveFailed: (t) => `无法跳转：${t}`,
     noneWaiting: '没有等待批准的会话',
     settings: '设置',
+    kimiLog: 'Kimi Work 状态日志',
+    kimiLogEmpty: '暂无状态变化',
     orderTitle: '顺序',
     orderHint: '顶部标签和“全部”列表中的显示顺序。',
     moveUp: (w) => `${w} 上移`,
@@ -374,6 +382,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     moveFailed: (t) => `移動できません: ${t}`,
     noneWaiting: '承認待ちのセッションはありません',
     settings: '設定',
+    kimiLog: 'Kimi Work ステータスログ',
+    kimiLogEmpty: 'まだ状態の変化はありません',
     orderTitle: '順番',
     orderHint: '上のタブと「すべて」の一覧に並ぶ順番です。',
     moveUp: (w) => `${w} を上へ`,

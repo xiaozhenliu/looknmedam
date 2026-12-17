@@ -179,6 +179,7 @@ export function settingsHtml(custom: CustomArt | null, order: readonly Kind[], s
     charSectionHtml(custom, lang) +
     sizeSectionHtml(size, lang) +
     orderSectionHtml(order, lang) +
-    (prefs ? prefsSectionHtml(prefs, lang) : '')
+    (prefs ? prefsSectionHtml(prefs, lang) : '') +
+    `<details id="kimiLog"><summary>${esc(m.kimiLog)}</summary><pre></pre></details>`
   )
 }

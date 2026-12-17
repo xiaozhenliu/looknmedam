@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "looknmedam-kimi-work",
   "name": "Looknme Dam + Kimi Work",
-  "version": "0.16.1-local.2",
+  "version": "0.16.1-local.3",
   "description": "Local edition of Looknme Dam. Shows Orca agents and Kimi Work sessions in one sidebar. On macOS, checks local status and event metadata for permission requests and completions. Kimi cards open the Work page.",
   "author": { "name": "meteorpark", "url": "https://github.com/meteorpark" },
   "license": "MIT",

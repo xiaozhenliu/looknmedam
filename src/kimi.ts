@@ -13,8 +13,11 @@ import { cut, type Row } from './sessions'
 export const KIMI_ROOT: string | null = platform() === 'darwin' ? `${homedir()}/Library/Application Support/kimi-desktop` : null
 export const KIMI_DB = 'daimon-share/daimon/agents/main/sessions/hosted-logical/conversations.sqlite'
 export const KIMI_PREFIX = 'kimi-work:'
+export type KimiChange = { time: string; session: string; raw: string; state: string; reason: string }
 const STATUS = 'conversation-statuses.json'
 const FAILED = new Set(['failed', 'failure', 'error', 'cancelled', 'canceled', 'interrupted', 'stopped', 'aborted'])
+
+const KNOWN = new Set([...FAILED, 'running', 'waiting', 'blocked', 'completed'])
 
 // The panel and plugin storage only need an opaque id, never the original conversation key.
 const keyOf = (key: string): string => KIMI_PREFIX + createHash('sha256').update(key).digest('hex')
@@ -55,6 +58,8 @@ function readConversations(root: string) {
 export function watchKimi(root: string, armed: Set<string>, receive: (rows: Row[], completed: Set<string>, approvals: Approvals) => void) {
   const dir = `${root}/kimi-agent`
   let conversations: ReturnType<typeof readConversations> | undefined
+  const log: KimiChange[] = []
+  let previous: Map<string, string> | undefined
   let lastText = ''
   let wires = new Map<string, Wire>()
   let watcher: ReturnType<typeof watch> | undefined
@@ -86,6 +91,7 @@ export function watchKimi(root: string, armed: Set<string>, receive: (rows: Row[
       if (status === 'completed' && conversations?.has(key) && armed.delete(id)) completed.add(id)
       if (!conversations?.has(key) && armed.has(id)) lastText = ''
     }
+    const decisions = new Map<string, string>()
     const rows: Row[] = []
     const active = new Map<string, Wire>()
     const approvals: Approvals = new Map()
@@ -120,12 +126,23 @@ export function watchKimi(root: string, armed: Set<string>, receive: (rows: Row[
       const pending = since !== Infinity
       const state = pending ? 'waiting' : status === 'completed' || stopped ? 'done'
         : status === 'running' && !awaitingInput ? 'working' : 'unknown'
+      const raw = typeof status === 'string' && KNOWN.has(status) ? status : status === undefined ? 'missing' : 'other'
+      const final = stopped ? 'stopped' : awaitingInput && !pending ? 'awaiting-input' : state
+      const reason = pending ? 'approval' : stopped && !FAILED.has(raw) ? 'turn-failed'
+        : awaitingInput && status === 'running' ? 'question' : 'client'
+      const decision = raw + '/' + final
+      decisions.set(meta.key, decision)
+      if (previous && previous.get(meta.key) !== decision) {
+        log.unshift({ time: new Date().toISOString(), session: meta.key.slice(-12), raw, state: final, reason })
+        if (log.length > 200) log.pop()
+      }
       rows.push({
         ...meta, external: 'kimi-work', agent: 'Kimi Work', workspaceName: 'Kimi Work',
         ...(pending ? { since } : awaitingInput ? { awaitingInput: true } : {}),
         terminalId: null, workspaceId: null, state, stopped, dismissed: false
       })
     }
+    if (conversations) previous = decisions
     wires = active
     if (changed || completed.size) receive(rows, completed, approvals)
   }
@@ -144,6 +161,7 @@ export function watchKimi(root: string, armed: Set<string>, receive: (rows: Row[
   const timer = setInterval(check, 2_000)
   ;(timer as { unref?: () => void }).unref?.()
   return {
+    log,
     refresh,
     close() {
       clearInterval(timer)

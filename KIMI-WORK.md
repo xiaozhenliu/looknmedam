@@ -12,7 +12,7 @@
 
 See which Kimi Work sessions need your approval or just finished, alongside your Orca agents. Two sessions in the same project get two chips.
 
-**This local edition (`0.16.0-local.2`) reads Kimi Work files on your Mac.** The [README](README.md) and its **Open in Orca** link are for the original Looknme Dam 0.16.0.
+**This local edition (`0.16.0-local.3`) reads Kimi Work files on your Mac.** The [README](README.md) and its **Open in Orca** link are for the original Looknme Dam 0.16.0.
 
 ### Install
 
@@ -49,6 +49,8 @@ Orca Settings → Plugins → Looknme Dam + Kimi Work, or **⚙** in the panel.
 
 **Working** turns can move to **Done** or **Stopped**. Failures and interruptions show as **Stopped** without a Kimi alert. Old completions don't notify. The worker remembers runs it saw before a restart. It can't catch up on a whole turn it missed while Orca was closed or the worker was paused.
 
+In the Looknme Dam panel, open **⚙ Settings → Kimi Work status log**. Expand again to refresh. Select and copy the latest 200 changes across sessions, newest first. Each line shows UTC time, a shortened session hash, client status → plugin status and reason. Unrecognized values appear as `other`. The first scan sets the baseline. Closing the panel preserves the log in worker memory. Restarting the worker clears it. No log goes to disk or the console.
+
 ### What the plugin reads
 
 Orca's Node worker (`trusted-worker`) runs as you. It reads these files under `~/Library/Application Support/kimi-desktop/` without writing to them.
@@ -71,7 +73,7 @@ The panel shows project names and titles. Kimi notifications leave out names, ti
 
 在同一个侧边栏里查看 Orca 智能体和 Kimi Work 会话，看看谁在等你批准，谁刚刚完成。同一个项目里的两个会话会显示为两张卡片。
 
-**这个本地修改版（`0.16.0-local.2`）会读取 Mac 上的 Kimi Work 文件。** [原版说明](README.zh-CN.md)和其中的 **Open in Orca** 链接对应 Looknme Dam 0.16.0。
+**这个本地修改版（`0.16.0-local.3`）会读取 Mac 上的 Kimi Work 文件。** [原版说明](README.zh-CN.md)和其中的 **Open in Orca** 链接对应 Looknme Dam 0.16.0。
 
 ### 安装
 
@@ -108,6 +110,8 @@ The panel shows project names and titles. Kimi notifications leave out names, ti
 
 **进行中**的会话结束后会显示为**已完成**或**已停止**。Kimi Work 失败或中断时显示**已停止**，不发通知。首次读到的历史完成记录也不提醒。工作器重启后仍记得之前见过的运行中会话。若整轮都发生在 Orca 关闭或工作器暂停期间，就无法补报。
 
+在 Looknme Dam 面板底部点 **⚙ 设置 → Kimi Work 状态日志**，收起再展开即可刷新。所有会话合计保留最近 200 条变化，最新在前，可选中复制。每行显示 UTC 时间、会话哈希缩写、客户端状态 → 插件状态和判定原因。未识别的值显示为 `other`。首次读取只建立基线。日志仅存于 worker 内存，关闭面板后仍保留，worker 重启即清空，不写入磁盘或控制台。
+
 ### 插件读取哪些文件
 
 Orca 的 Node 工作器（`trusted-worker`）以当前用户身份运行，只读访问 `~/Library/Application Support/kimi-desktop/` 下的文件。
@@ -130,7 +134,7 @@ Orca 的 Node 工作器（`trusted-worker`）以当前用户身份运行，只�
 
 나를 기다리거나 방금 끝난 Kimi Work 세션을 Orca 에이전트와 한곳에서 봅니다. 같은 프로젝트에서 세션 두 개를 열면 칩도 두 개가 보입니다.
 
-**이 로컬 버전(`0.16.0-local.2`)은 Mac에 있는 Kimi Work 파일을 읽습니다.** [원본 설명](README.ko.md)과 그 안의 **Open in Orca** 링크는 Looknme Dam 0.16.0용입니다.
+**이 로컬 버전(`0.16.0-local.3`)은 Mac에 있는 Kimi Work 파일을 읽습니다.** [원본 설명](README.ko.md)과 그 안의 **Open in Orca** 링크는 Looknme Dam 0.16.0용입니다.
 
 ### 설치
 
@@ -166,6 +170,8 @@ Orca 설정 → 플러그인 → Looknme Dam + Kimi Work 또는 패널의 **⚙*
 | `Notify when Kimi Work is done` | 켜짐 | `running`을 본 뒤 `completed`가 오면 턴마다 한 번 알림 |
 
 **작업 중**이던 세션은 턴이 끝나면 **완료**나 **멈춤**으로 바뀝니다. Kimi Work가 실패하거나 중단되면 **멈춤**으로 표시하고 알림은 보내지 않습니다. 처음부터 완료로 보인 지난 작업도 알리지 않습니다. 워커를 다시 시작해도 실행 중이던 세션은 기억합니다. Orca가 꺼져 있거나 워커가 멈춘 사이에 시작하고 끝난 턴은 나중에 알릴 수 없습니다.
+
+Looknme Dam 패널에서 **⚙ 설정 → Kimi Work 상태 기록**을 펼치세요. 접었다 펼치면 갱신됩니다. 모든 세션의 최근 변경 200건을 최신순으로 선택해 복사할 수 있습니다. 각 줄에는 UTC 시각, 짧은 세션 해시, 클라이언트 상태 → 플러그인 상태와 판정 이유가 표시됩니다. 알 수 없는 값은 `other`로 표시합니다. 첫 조회는 기준만 설정합니다. 기록은 패널을 닫아도 워커 메모리에 남고 워커를 다시 시작하면 사라집니다. 디스크나 콘솔에는 기록하지 않습니다.
 
 ### 플러그인이 읽는 파일
 

@@ -1263,6 +1263,10 @@ export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): voi
   orca.events.on('workspace.removed', syncSoon)
 
   // ── 패널 요청 ──────────────────────────────────────────────────────────
+  orca.panels.handle('kimi.log', async () => {
+    await settled()
+    return kimi?.log.slice() ?? []
+  })
   orca.panels.handle('sessions.get', async () => {
     await settled()
     return snapshot()

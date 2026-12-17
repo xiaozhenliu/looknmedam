@@ -8,6 +8,7 @@ export type Snapshot = { rev: number; rows: Row[]; counts: Counts }
 declare module 'orca' {
   interface PluginRequests {
     /** 지금 보이는 에이전트 세션 목록과 분류별 개수 */
+    'kimi.log': { output: import('./kimi').KimiChange[] }
     'sessions.get': { output: Snapshot }
     /** 그 세션의 터미널로 이동한다 (터미널을 모르면 워크스페이스를 연다) */
     'session.open': { input: { key: string }; output: { opened: boolean } }

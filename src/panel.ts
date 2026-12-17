@@ -35,6 +35,9 @@ html.dark {
 }
 html, body { margin:0; background:var(--orca-background); color:var(--orca-foreground);
   font:12px/1.4 var(--orca-font-sans, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif); }
+#kimiLog { margin-top:14px; }
+#kimiLog summary { cursor:pointer; }
+#kimiLog pre { user-select:text; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
 body { padding:10px; box-sizing:border-box; user-select:none; }
 /* 탭 여섯 개는 한 줄에 두려 한다. 그려 보고 넘치면 패널이 여백을 줄이고(.tight), 그래도 넘치면 색 점을 숨긴다(.nodot).
    그래도 안 들어가면 넉넉한 여백으로 돌아가 줄을 바꾼다. 글자 수·언어·글꼴·패널 너비가 바뀌어도 다시 잰다 (fitTabs) */
@@ -375,6 +378,18 @@ function renderChar(): void {
   const html = settingsHtml(custom, order, size, prefs, lang)
   if (html === charShown) return // 같은 내용이면 다시 그리지 않는다 (30초 새로 그림·끌어 놓기 표시 유지)
   box.innerHTML = html
+  const details = $('kimiLog') as HTMLDetailsElement
+  const output = details.querySelector('pre')!
+  details.ontoggle = async () => {
+    if (!details.open) return
+    output.textContent = m.loading
+    try {
+      const changes = await orca.plugin.request('kimi.log')
+      output.textContent = changes.map(c => `${c.time} #${c.session} ${c.raw} → ${c.state} (${c.reason})`).join('\n') || m.kimiLogEmpty
+    } catch {
+      output.textContent = m.loadError(m.kimiLog)
+    }
+  }
   charShown = html
 }
 
@@ -388,6 +403,7 @@ function openChar(): void {
 
 function closeChar(focusButton: boolean): void {
   setOpen = false
+  charShown = ''
   charError('')
   render()
   // 숨어 있는 동안 fitTabs 는 높이 0 으로 재므로, 탭이 다시 보이는 이 작업 안에서 다시 잰다 (깜빡이지 않게)

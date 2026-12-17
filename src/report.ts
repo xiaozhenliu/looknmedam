@@ -3,7 +3,7 @@
 import type { Lang } from './i18n'
 
 /** orca-plugin.json 의 version 과 같아야 한다 (report.test.ts 가 확인) */
-export const PLUGIN_VERSION = '0.16.1-local.2'
+export const PLUGIN_VERSION = '0.16.1-local.3'
 export const ISSUE_NEW_URL = 'https://github.com/meteorpark/looknmedam/issues/new'
 /** 브라우저·GitHub 가 받는 주소 길이에 여유를 둔 한도 */
 export const MAX_URL = 7000
