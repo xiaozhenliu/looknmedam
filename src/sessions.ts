@@ -9,7 +9,7 @@
 import { t, type Lang } from './i18n'
 
 /** Orca 가 알려 주는 에이전트 상태. blocked·waiting 은 둘 다 "사람이 봐야 함" */
-export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
+export type AgentState = 'working' | 'blocked' | 'waiting' | 'done' | 'unknown'
 
 /** 패널 분류: 전체 / 승인 / 멈춤(실패·중단으로 끝난 완료) / 완료 / 작업 / 확인함(확인한 완료·멈춤). 화면 글자는 i18n.ts */
 export type Category = 'all' | 'waiting' | 'stopped' | 'done' | 'working' | 'idle'
@@ -37,6 +37,8 @@ export type Row = {
   stopped?: boolean
   /** 터미널이 아닌 Orca 채팅 창에서 도는 에이전트 (누르면 워크스페이스만 열 수 있음) */
   chat?: boolean
+  /** 외부 앱의 세션은 Orca 터미널·워크스페이스로 이동할 수 없다 */
+  external?: 'kimi-work'
   /** 승인 대기일 때 터미널 마지막 몇 줄 (무엇을 묻는지) */
   preview?: string[]
   /** 작업 중인데 실제로는 답이 끝나고 백그라운드 셸만 돌고 있으면 그 셸 개수 (터미널 맨 아래 줄로 추정) */
@@ -85,7 +87,8 @@ export function backgroundShells(lines: readonly string[]): number | null {
   return null
 }
 
-export function categoryOf(row: Row): Exclude<Category, 'all'> {
+export function categoryOf(row: Row): Kind | 'unknown' {
+  if (row.state === 'unknown') return 'unknown'
   if (row.state === 'blocked' || row.state === 'waiting') return 'waiting'
   if (row.state === 'working') return 'working'
   if (row.dismissed) return 'idle'
@@ -109,7 +112,10 @@ const NOT_STOPPED: readonly string[] = ['success', 'cancellation', 'superseded',
 
 export function countByCategory(rows: readonly Row[]): Counts {
   const c: Counts = { all: rows.length, waiting: 0, stopped: 0, done: 0, working: 0, idle: 0 }
-  for (const r of rows) c[categoryOf(r)] += 1
+  for (const r of rows) {
+    const kind = categoryOf(r)
+    if (kind !== 'unknown') c[kind] += 1
+  }
   return c
 }
 
@@ -150,7 +156,10 @@ export function moveKind(order: readonly Kind[], kind: Kind, dir: -1 | 1): Kind[
 
 /** 분류 순서대로, 같은 분류 안에서는 오래 기다린 것부터 */
 export function sortRows(rows: readonly Row[], order: readonly Kind[] = DEFAULT_ORDER): Row[] {
-  const rank = (r: Row) => order.indexOf(categoryOf(r))
+  const rank = (r: Row) => {
+    const kind = categoryOf(r)
+    return kind === 'unknown' ? order.length : order.indexOf(kind)
+  }
   return [...rows].sort((a, b) => rank(a) - rank(b) || a.since - b.since)
 }
 
@@ -167,7 +176,7 @@ export function displayTitle(row: Row, lang: Lang): string {
 
 /** 완료·멈춤·확인함 세션이 보관 기간을 넘겼는지 (넘기면 목록에서 뺀다) */
 export function expired(row: Row, now: number, keepMs: number): boolean {
-  return row.state === 'done' && keepMs > 0 && now - row.since > keepMs
+  return (row.state === 'done' || row.state === 'unknown') && keepMs > 0 && now - row.since > keepMs
 }
 
 /** 가장 오래 기다린 승인 대기 세션 (없으면 undefined) */
@@ -260,7 +269,7 @@ export function statusLine(rows: readonly Row[], c: Counts, lang: Lang): string 
 export function statusText(c: Counts, lang: Lang, background = 0): string {
   const m = t(lang)
   const counts = m.statusCounts({ waiting: c.waiting, stopped: c.stopped, done: c.done, working: c.working - background, background })
-  return counts || (c.all ? m.statusSeenOnly(c.idle) : m.statusNone)
+  return counts || (c.idle ? m.statusSeenOnly(c.idle) : c.all ? m.unknown : m.statusNone)
 }
 
 /** 상태 표시줄 색: 승인 대기(주황) → 멈춤(빨강) → 완료(초록) 순으로 먼저 있는 것 */

@@ -166,14 +166,15 @@ test('순서: 예전에 저장한 네 분류 순서는 그대로 두고, 멈춤�
   assert.deepEqual(parseOrder(['stopped', 'done', 'working', 'idle']), [...DEFAULT_ORDER])
 })
 
-const PREFS = { keepDays: 7, notifyWaiting: true, notifyDone: false }
+const PREFS = { keepDays: 7, notifyWaiting: true, notifyDone: false, notifyKimiDone: true }
 /** 그 속성을 가진 여는 태그 하나 */
 const tag = (html: string, attr: string) => html.match(new RegExp(`<[^>]*${attr}[^>]*>`))?.[0] ?? ''
 
 test('설정 값 읽기: 워커와 같은 규칙 (보관은 0 이상 정수, 승인 알림은 끈 때만 꺼짐, 완료 알림은 켠 때만 켜짐)', () => {
   assert.deepEqual(parsePrefs(null), PREFS)
   assert.deepEqual(parsePrefs({}), PREFS)
-  assert.deepEqual(parsePrefs({ keepDays: 3.9, notifyWaiting: false, notifyDone: true }), { keepDays: 3, notifyWaiting: false, notifyDone: true })
+  assert.deepEqual(parsePrefs({ keepDays: 3.9, notifyWaiting: false, notifyDone: true }), { keepDays: 3, notifyWaiting: false, notifyDone: true, notifyKimiDone: true })
+  assert.equal(parsePrefs({ notifyKimiDone: false }).notifyKimiDone, false)
   assert.equal(parsePrefs({ keepDays: -5 }).keepDays, 0)
   assert.equal(parsePrefs({ keepDays: '9' }).keepDays, 7)
   assert.equal(parsePrefs({ keepDays: Number.NaN }).keepDays, 7)
@@ -196,6 +197,7 @@ test('보관·알림 부분: 지금 값, 0일이면 줄이기를 못 누르고, 
   assert.ok(tag(html, 'data-toggle="notifyWaiting"').includes('role="switch"'))
   assert.ok(tag(html, 'data-toggle="notifyWaiting"').includes('aria-checked="true"'))
   assert.ok(tag(html, 'data-toggle="notifyDone"').includes('aria-checked="false"'))
+  assert.ok(tag(html, 'data-toggle="notifyKimiDone"').includes('aria-checked="true"'))
   const zero = prefsSectionHtml({ ...PREFS, keepDays: 0 }, 'ko')
   assert.ok(tag(zero, 'data-keep="-1"').includes('disabled'))
   assert.ok(!tag(zero, 'data-keep="1"').includes('disabled'))
@@ -219,7 +221,7 @@ test('보관·알림 부분: 화면 낭독기가 −/+ 에서 지금 값을, 스
   assert.ok(tag(html, 'class="num"').includes('role="group"') && tag(html, 'class="num"').includes('aria-labelledby="keepL"'))
   assert.ok(html.includes(`<b id="keepL">${t('ko').keepLabel}</b>`))
   // 스위치 이름은 줄 제목만, 힌트는 설명
-  for (const key of ['notifyWaiting', 'notifyDone'] as const) {
+  for (const key of ['notifyWaiting', 'notifyDone', 'notifyKimiDone'] as const) {
     const sw = tag(html, `data-toggle="${key}"`)
     assert.ok(sw.includes(`aria-labelledby="${key}L"`) && sw.includes(`aria-describedby="${key}H"`), key)
     assert.ok(html.includes(`<b id="${key}L">${t('ko')[`${key}Label`]}</b>`) && html.includes(`<small id="${key}H">${t('ko')[`${key}Hint`]}</small>`), key)

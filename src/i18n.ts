@@ -29,6 +29,8 @@ type Messages = {
   viewingOther: string
   openTerminal: string
   openWorkspace: string
+  external: string
+  unknown: string
   markSeen: string
   remove: string
   emptyFilter: string
@@ -51,6 +53,7 @@ type Messages = {
   tooltip: (c: Record<Filter, number>) => string
   notifyWaiting: string
   notifyDone: string
+  kimiDoneBody: string
   /** 실패·중단으로 끝난 세션 알림 (승인 알림 설정을 따른다) */
   notifyStopped: string
   movedTo: (title: string) => string
@@ -88,6 +91,8 @@ type Messages = {
   notifyWaitingHint: string
   notifyDoneLabel: string
   notifyDoneHint: string
+  notifyKimiDoneLabel: string
+  notifyKimiDoneHint: string
 }
 
 const join = (parts: (string | false)[]) => parts.filter(Boolean).join(' · ')
@@ -108,6 +113,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: "Another tab in the workspace you're viewing",
     openTerminal: 'Click to go to this terminal',
     openWorkspace: 'Click to open this workspace',
+    external: 'View this session in Kimi Work',
+    unknown: 'Unknown',
     markSeen: 'Mark as seen',
     remove: 'Remove from list',
     emptyFilter: 'No sessions here',
@@ -127,6 +134,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     tooltip: (c) => `Looknme Dam — ${c.all} sessions · approval ${c.waiting} · stopped ${c.stopped} · done ${c.done} · working ${c.working} · seen ${c.idle}`,
     notifyWaiting: 'Needs approval',
     notifyDone: 'Done',
+    kimiDoneBody: 'View the finished session in Looknme Dam.',
     notifyStopped: 'Stopped',
     movedTo: (t) => `Went to: ${t}`,
     moveFailed: (t) => `Could not go to: ${t}`,
@@ -158,8 +166,10 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyTitle: 'Notifications',
     notifyWaitingLabel: 'When approval is needed',
     notifyWaitingHint: 'Also when an agent stops on a failure.',
-    notifyDoneLabel: 'When an agent is done',
-    notifyDoneHint: 'Can be frequent with many sessions.'
+    notifyDoneLabel: 'When an Orca agent is done',
+    notifyDoneHint: 'Can be frequent with many sessions.',
+    notifyKimiDoneLabel: 'When Kimi Work is done',
+    notifyKimiDoneHint: 'Once when a running turn completes on this Mac.'
   },
   ko: {
     tab: { all: '전체', waiting: '승인', stopped: '멈춤', done: '완료', working: '작업', idle: '확인함' },
@@ -176,6 +186,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: '보고 있는 워크스페이스의 다른 탭',
     openTerminal: '누르면 이 터미널로 이동',
     openWorkspace: '누르면 이 워크스페이스를 엶',
+    external: '이 세션은 Kimi Work에서 확인하세요',
+    unknown: '상태 모름',
     markSeen: '읽음 처리 (확인함으로 옮기기)',
     remove: '목록에서 빼기',
     emptyFilter: '해당 세션 없음',
@@ -195,6 +207,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     tooltip: (c) => `룩앤미담 — 세션 ${c.all} · 승인 ${c.waiting} · 멈춤 ${c.stopped} · 완료 ${c.done} · 작업 ${c.working} · 확인함 ${c.idle}`,
     notifyWaiting: '승인 필요',
     notifyDone: '완료',
+    kimiDoneBody: '완료된 세션을 Looknme Dam에서 확인하세요.',
     notifyStopped: '멈춤',
     movedTo: (t) => `승인 대기로 이동: ${t}`,
     moveFailed: (t) => `이동하지 못했어요: ${t}`,
@@ -226,8 +239,10 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyTitle: '알림',
     notifyWaitingLabel: '승인이 필요할 때',
     notifyWaitingHint: '실패로 멈췄을 때도 알려요.',
-    notifyDoneLabel: '완료했을 때',
-    notifyDoneHint: '세션이 많으면 자주 올 수 있어요.'
+    notifyDoneLabel: 'Orca 에이전트가 완료했을 때',
+    notifyDoneHint: '세션이 많으면 자주 올 수 있어요.',
+    notifyKimiDoneLabel: 'Kimi Work가 완료했을 때',
+    notifyKimiDoneHint: '이 Mac에서 실행 중인 작업이 완료되면 한 번 알려요.'
   },
   zh: {
     tab: { all: '全部', waiting: '待批准', stopped: '已停止', done: '已完成', working: '进行中', idle: '已查看' },
@@ -244,6 +259,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: '正在查看的工作区中的其他标签页',
     openTerminal: '点击跳转到此终端',
     openWorkspace: '点击打开此工作区',
+    external: '请在 Kimi Work 中查看此会话',
+    unknown: '状态未知',
     markSeen: '标记为已查看',
     remove: '从列表中移除',
     emptyFilter: '没有相关会话',
@@ -263,6 +280,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     tooltip: (c) => `Looknme Dam — 会话 ${c.all} · 待批准 ${c.waiting} · 已停止 ${c.stopped} · 已完成 ${c.done} · 进行中 ${c.working} · 已查看 ${c.idle}`,
     notifyWaiting: '需要批准',
     notifyDone: '已完成',
+    kimiDoneBody: '请在 Looknme Dam 侧栏查看已完成的会话。',
     notifyStopped: '已停止',
     movedTo: (t) => `已跳转：${t}`,
     moveFailed: (t) => `无法跳转：${t}`,
@@ -294,8 +312,10 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyTitle: '通知',
     notifyWaitingLabel: '需要批准时',
     notifyWaitingHint: '因失败而停止时也会通知。',
-    notifyDoneLabel: '完成时',
-    notifyDoneHint: '会话多时可能会很频繁。'
+    notifyDoneLabel: 'Orca 智能体完成时',
+    notifyDoneHint: '会话多时可能会很频繁。',
+    notifyKimiDoneLabel: 'Kimi Work 完成时',
+    notifyKimiDoneHint: '这台 Mac 上正在运行的每轮任务完成后提醒一次。'
   },
   ja: {
     tab: { all: 'すべて', waiting: '承認', stopped: '停止', done: '完了', working: '作業中', idle: '確認済み' },
@@ -312,6 +332,8 @@ export const MESSAGES: Record<Lang, Messages> = {
     viewingOther: '表示中のワークスペースの別のタブ',
     openTerminal: 'クリックでこのターミナルへ移動',
     openWorkspace: 'クリックでこのワークスペースを開く',
+    external: 'このセッションは Kimi Work で確認してください',
+    unknown: '状態不明',
     markSeen: '確認済みにする',
     remove: 'リストから外す',
     emptyFilter: '該当するセッションはありません',
@@ -331,6 +353,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     tooltip: (c) => `Looknme Dam — セッション ${c.all} · 承認 ${c.waiting} · 停止 ${c.stopped} · 完了 ${c.done} · 作業中 ${c.working} · 確認済み ${c.idle}`,
     notifyWaiting: '承認が必要',
     notifyDone: '完了',
+    kimiDoneBody: '完了したセッションは Looknme Dam で確認できます。',
     notifyStopped: '停止',
     movedTo: (t) => `移動しました: ${t}`,
     moveFailed: (t) => `移動できません: ${t}`,
@@ -362,8 +385,10 @@ export const MESSAGES: Record<Lang, Messages> = {
     notifyTitle: '通知',
     notifyWaitingLabel: '承認が必要なとき',
     notifyWaitingHint: '失敗で止まったときも通知します。',
-    notifyDoneLabel: '完了したとき',
-    notifyDoneHint: 'セッションが多いと頻繁になることがあります。'
+    notifyDoneLabel: 'Orca のエージェントが完了したとき',
+    notifyDoneHint: 'セッションが多いと頻繁になることがあります。',
+    notifyKimiDoneLabel: 'Kimi Work が完了したとき',
+    notifyKimiDoneHint: 'この Mac で実行中のターンが完了するたびに一度通知します。'
   }
 }
 

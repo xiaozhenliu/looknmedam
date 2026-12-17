@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
-  "id": "looknmedam",
-  "name": "Looknme Dam",
-  "version": "0.16.1",
-  "description": "See which agent sessions across all Orca workspaces need your approval, stopped on a failure or just finished, as character chips in the sidebar (Dam, or your own picture) and a status bar summary. Get a desktop notification when an agent starts waiting, and click a chip or press a shortcut to jump to that terminal. English, Korean, Chinese and Japanese.",
+  "id": "looknmedam-kimi-work",
+  "name": "Looknme Dam + Kimi Work",
+  "version": "0.16.1-local.1",
+  "description": "Local edition of Looknme Dam. Shows Orca agents and Kimi Work desktop sessions in one sidebar. On macOS the worker reads Kimi Work status and conversation metadata locally and notifies you when a running turn completes.",
   "author": { "name": "meteorpark", "url": "https://github.com/meteorpark" },
   "license": "MIT",
   "repository": "https://github.com/meteorpark/looknmedam",
@@ -81,10 +81,17 @@
       },
       {
         "key": "notifyDone",
-        "title": "Notify when done",
-        "description": "Show a desktop notification when an agent finishes. Can be frequent with many sessions.",
+        "title": "Notify when an Orca agent is done",
+        "description": "Show a desktop notification when an Orca agent finishes. Can be frequent with many sessions.",
         "type": "boolean",
         "default": false
+      },
+      {
+        "key": "notifyKimiDone",
+        "title": "Notify when Kimi Work is done",
+        "description": "Show a desktop notification when Kimi Work on this Mac reports a running turn as completed.",
+        "type": "boolean",
+        "default": true
       }
     ]
   },

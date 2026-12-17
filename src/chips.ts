@@ -59,14 +59,16 @@ export function chipHtml(row: Row, now: number, art: Art, lang: Lang): string {
   const workspace = row.workspaceName || m.currentWorkspace
   // 백그라운드 셸만 도는 작업 중: 회색 칩, 쉬는 캐릭터
   const bg = isBackground(row)
-  const label = bg ? m.background(row.background as number) : m.state[cat]
-  const look = bg ? 'bg' : cat
-  const picture = bg ? art.idle : art[cat]
+  const label = bg ? m.background(row.background as number) : cat === 'unknown' ? m.unknown : m.state[cat]
+  const look = bg ? 'bg' : cat === 'unknown' ? 'idle' : cat
+  const picture = look === 'bg' ? art.idle : art[look]
   const place = row.project && row.project !== workspace ? `${row.project} › ${workspace}` : workspace
   // 보고 있는 워크스페이스인데 다른 터미널 탭 뒤에 있다: 물들임·눈 없이 워크스페이스 이름만 강조한다 (패널 CSS 의 .here.behind)
   const behind = !!row.here && !!row.behind
   const where = row.here ? `${behind ? m.viewingOther : m.viewing}\n` : ''
-  const tip = esc(`${title}\n${place} · ${label} · ${ago(row.since, now, lang)}\n${where}${row.chat ? m.openWorkspace : m.openTerminal}`)
+  const hint = row.external ? m.external : row.chat ? m.openWorkspace : m.openTerminal
+  const tip = esc(`${title}\n${place} · ${label} · ${ago(row.since, now, lang)}\n${where}${hint}`)
+  const open = row.external ? '' : ` data-open="${key}" role="button" tabindex="0"`
   // 완료·멈춤: ✓(확인함으로) · 완료·멈춤·확인함: ×(목록에서 지우기)
   const finished = cat === 'done' || cat === 'stopped'
   const actions =
@@ -76,7 +78,7 @@ export function chipHtml(row: Row, now: number, art: Art, lang: Lang): string {
     ? `<span class="pv">${row.preview.map((l) => `<span>${esc(cut(l, 80))}</span>`).join('')}</span>`
     : ''
   return (
-    `<div class="chip st-${look}${row.here ? ' here' : ''}${behind ? ' behind' : ''}" data-open="${key}" role="button" tabindex="0" title="${tip}">` +
+    `<div class="chip st-${look}${row.here ? ' here' : ''}${behind ? ' behind' : ''}"${open} title="${tip}">` +
     `<span class="art${picture.startsWith('<img') ? ' badge' : ''}">${picture}</span>` +
     `<span class="body"><span class="line">${row.here && !behind ? `<span class="eye" aria-hidden="true">${EYE}</span>` : ''}<span class="name">${esc(cut(title, 40))}</span></span>` +
     subHtml(row, now, lang) +

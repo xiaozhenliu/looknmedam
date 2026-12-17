@@ -8,6 +8,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { runOrca } from './cli'
 import { langOf, t, type Lang } from './i18n'
+import { KIMI_PREFIX, KIMI_ROOT, watchKimi } from './kimi'
 import type { Snapshot } from './protocol'
 import {
   backgroundShells,
@@ -42,6 +43,7 @@ const HIDDEN = 'hidden'
 const STOPPED = 'stopped'
 /** 패널이 알려 준 Orca UI 언어 (워커에는 언어 정보가 없다) */
 const LOCALE = 'locale'
+const KIMI_RUNNING = 'kimiRunning'
 /** 채팅 행 key → Orca 의 paneKey (이벤트로만 알 수 있다). 워커가 다시 시작해도 채팅 이름이 바로 붙게 저장한다 */
 const PANES = 'panes'
 const DAY_MS = 86_400_000
@@ -121,10 +123,13 @@ export function projectOf(w: Pick<Workspace, 'project'>): string {
   return w.project?.trim() ?? ''
 }
 
-let deactivateHook: (() => void) | null = null
+let deactivateHook: (() => Promise<void>) | null = null
 
-export default function activate(orca: OrcaWorkerApi): void {
+export default function activate(orca: OrcaWorkerApi, kimiRoot = KIMI_ROOT): void {
   const rows = new Map<string, Row>()
+  let kimi: ReturnType<typeof watchKimi> | undefined
+  let kimiLoaded = false
+  const keepMark = (key: string) => rows.has(key) || (!kimiLoaded && key.startsWith(KIMI_PREFIX))
   const names = new Map<string, string>()
   /** 워크스페이스 id → 프로젝트(레포) 이름 */
   const projects = new Map<string, string>()
@@ -267,7 +272,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   let lastHidden = ''
   /** prune: 모든 워크스페이스를 다 읽어 낸 뒤에만 사라진 세션 표시를 버린다 (일부만 읽힌 때 버리면 안 됨) */
   const saveHidden = (prune = false) => {
-    if (prune) for (const key of [...hidden.keys()]) if (!rows.has(key)) hidden.delete(key)
+    if (prune) for (const key of [...hidden.keys()]) if (!keepMark(key)) hidden.delete(key)
     const obj = byKey(hidden)
     const sig = JSON.stringify(obj)
     if (sig === lastHidden) return
@@ -310,14 +315,16 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   const notify = async (kind: 'waiting' | 'stopped' | 'done', row: Row) => {
-    const settings = await orca.settings.get().catch(() => ({}) as Record<string, unknown>)
+    const settings = await orca.settings.get().catch(() => ({ notifyKimiDone: false }) as Record<string, unknown>)
     // 멈춤은 사람이 봐야 하는 일이라 승인 알림 설정을 따른다 (완료 알림은 기본으로 꺼져 있다)
-    const on = kind === 'done' ? settings.notifyDone === true : settings.notifyWaiting !== false
+    const on = row.external ? kind === 'done' && settings.notifyKimiDone !== false
+      : kind === 'done' ? settings.notifyDone === true : settings.notifyWaiting !== false
     if (!on || stopped) return
     const m = t(lang)
     const head = kind === 'waiting' ? m.notifyWaiting : kind === 'stopped' ? m.notifyStopped : m.notifyDone
+    const body = row.external ? m.kimiDoneBody : displayTitle(row, lang)
     await orca.host
-      .call('notifications.show', { title: `${head} — ${row.workspaceName || m.currentWorkspace}`, body: displayTitle(row, lang) })
+      .call('notifications.show', { title: `${head} — ${row.workspaceName || m.currentWorkspace}`, body })
       .catch(() => {})
   }
 
@@ -365,7 +372,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       uncheckedStops.delete(row.key)
       stops.set(row.key, Math.max(Date.now(), row.since))
     }
-    if (ready) {
+    if (ready && !row.external) {
       const kind = notifyKind(prev?.state, row.state, row.stopped === true, prev?.stopped === true)
       // 이미 확인했거나 × 로 지운 완료에 판정이 뒤늦게 붙은 것은 알리지 않는다 (상태가 바뀌어 들어온 줄은 위에서 그 표시가 풀려 있다)
       const handled = row.state === 'done' && !changed && (row.dismissed || hidden.has(row.key))
@@ -849,9 +856,48 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
+  // Kimi Work reports snapshots, not Orca events. Persist only unfinished turn ids across worker restarts.
+  const armed = new Set<string>()
+  let lastArmed = '[]'
+  let saving = Promise.resolve()
+  const updateKimi = (next: Row[], completed: Set<string>) => {
+    if (stopped) return
+    if (next.length) kimiLoaded = true
+    const keys = [...armed].sort()
+    const sig = JSON.stringify(keys)
+    if (sig !== lastArmed) {
+      lastArmed = sig
+      saving = saving.then(() => orca.storage.set(KIMI_RUNNING, keys)).catch(() => {
+        if (lastArmed === sig) lastArmed = ''
+        logError('Kimi Work: could not save running sessions')
+      })
+    }
+    const seen = new Set<string>()
+    for (const row of next) {
+      seen.add(row.key)
+      const prev = rows.get(row.key)
+      if (row.state === 'unknown') {
+        rows.set(row.key, row)
+        continue
+      }
+      // SQLite's updated_at_ms may lag a live change. Use it only as the initial age.
+      if (completed.has(row.key) || (prev && prev.state !== 'unknown' && prev.state !== row.state)) row.since = Date.now()
+      if (prev?.state === 'unknown') rows.delete(row.key)
+      settleMarks(row.key, row.state, row.since)
+      apply(row)
+      if (completed.has(row.key)) void saving.then(() => notify('done', row))
+    }
+    for (const [key, row] of rows) if (row.external && !seen.has(key)) rows.delete(key)
+    saveDismissed()
+    saveHidden()
+    saveStops()
+    publish()
+  }
+
   // ── 전체 다시 읽기 ─────────────────────────────────────────────────────
   /** 모든 워크스페이스를 다시 읽어 목록을 맞춘다. 닫힌 터미널은 빠진다 */
   const syncOnce = async () => {
+    if (ready) kimi?.refresh()
     // 탭 이름을 제목에 쓰려고 배치 정보를 먼저 읽는다 (보통 0.2초, 길어야 5초)
     if (Date.now() - layoutAt >= TIMING.layoutFresh && !cliWaiting()) await refreshLayout(true)
     if (stopped) return
@@ -979,7 +1025,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
     }
     for (const [key, row] of [...rows]) {
-      if (seen.has(key) || touchedGen.get(key) === myGen || failed.has(row.workspaceId)) continue
+      if (row.external || seen.has(key) || touchedGen.get(key) === myGen || failed.has(row.workspaceId)) continue
       if (failed.has(null) && (row.workspaceId === null || minor() < 10)) continue // 옛 Orca 는 한 번에 읽으므로 실패하면 모두 둔다
       forget(key)
     }
@@ -992,8 +1038,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     watchWaits()
     // 저장해 둔 확인 표시는 모두 읽어 낸 때에만 거른다 (일부만 읽힌 상태로 거르면 지워지면 안 될 것까지 지워진다)
     if (failed.size === 0) {
-      dismissed = new Map([...dismissed].filter(([k]) => rows.has(k)))
-      stops = new Map([...stops].filter(([k]) => rows.has(k)))
+      dismissed = new Map([...dismissed].filter(([k]) => keepMark(k)))
+      stops = new Map([...stops].filter(([k]) => keepMark(k)))
     }
     saveDismissed()
     saveHidden(failed.size === 0)
@@ -1009,6 +1055,10 @@ export default function activate(orca: OrcaWorkerApi): void {
    *  → 모아 두었다가 읽은 뒤에 온 순서대로 처리한다 (다 읽은 뒤에는 null) */
   let early: (() => void)[] | null = []
   const boot = Promise.allSettled([
+    kimiRoot && orca.storage.get(KIMI_RUNNING).then((v) => {
+      if (Array.isArray(v)) for (const k of v) if (typeof k === 'string' && k.startsWith(KIMI_PREFIX)) armed.add(k)
+      lastArmed = JSON.stringify([...armed].sort())
+    }),
     orca.storage.get(DISMISSED).then((v) => {
       if (Array.isArray(v)) {
         legacy = true // lastSaved 는 비워 둔다 → 다음 저장 때 새 형식으로 쓴다
@@ -1053,6 +1103,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (legacy) for (const marks of [dismissed, hidden]) for (const key of marks.keys()) marks.set(key, now)
       for (const key of [...dismissed.keys(), ...hidden.keys()]) unchecked.add(key)
       for (const key of stops.keys()) uncheckedStops.add(key)
+      if (kimiRoot && !stopped) kimi = watchKimi(kimiRoot, armed, updateKimi)
       const queued = early ?? []
       early = null
       for (const run of queued) {
@@ -1193,6 +1244,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   /** 그 세션의 터미널로 이동 (안 되면 워크스페이스를 연다). 열면 완료 표시는 지운다 */
   const openRow = async (row: Row): Promise<boolean> => {
+    if (row.external) return false
     let opened = false
     try {
       if (row.terminalId) opened = (await orca.host.call('terminal.focus', { terminalId: row.terminalId })).focused
@@ -1248,7 +1300,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   /** 가장 오래 기다린 승인 세션으로 이동 */
   const openNextWaiting = async (): Promise<{ row: Row | null; opened: boolean }> => {
     await settled()
-    const row = oldestWaiting([...rows.values()]) ?? null
+    const row = oldestWaiting([...rows.values()].filter((r) => !r.external)) ?? null
     return { row, opened: row ? await openRow(row) : false }
   }
   const moveMessage = ({ row, opened }: { row: Row | null; opened: boolean }) => {
@@ -1310,7 +1362,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   orca.panels.handle('report.diagnostics', async () => {
     const settings = await orca.settings.get().catch(() => ({}) as Record<string, unknown>)
-    const all = [...rows.values()]
+    const all = [...rows.values()].filter((r) => !r.external)
     return {
       api: `${orca.api.major}.${orca.api.minor}`,
       workspaces: { total: syncStats.total, read: syncStats.read, idle: syncStats.idle },
@@ -1365,6 +1417,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   deactivateHook = () => {
     stopped = true
+    kimi?.close()
     clearInterval(timer)
     if (postTimer) clearTimeout(postTimer)
     if (syncTimer) clearTimeout(syncTimer)
@@ -1372,10 +1425,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (waitTimer) clearTimeout(waitTimer)
     if (frontTimer) clearTimeout(frontTimer)
     if (settleTimer) clearTimeout(settleTimer)
+    return saving
   }
 }
 
-export function deactivate(): void {
-  deactivateHook?.()
+export function deactivate(): Promise<void> | undefined {
+  const done = deactivateHook?.()
   deactivateHook = null
+  return done
 }

@@ -125,8 +125,8 @@ export function orderSectionHtml(order: readonly Kind[], lang: Lang): string {
 }
 
 /** 패널 설정 화면의 '보관'·'알림' 값. Orca 설정 화면(contributes.settings)과 같은 값을 orca.settings 로 읽고 쓴다 */
-export type Prefs = { keepDays: number; notifyWaiting: boolean; notifyDone: boolean }
-export const PREF_KEYS = ['keepDays', 'notifyWaiting', 'notifyDone'] as const
+export type Prefs = { keepDays: number; notifyWaiting: boolean; notifyDone: boolean; notifyKimiDone: boolean }
+export const PREF_KEYS = ['keepDays', 'notifyWaiting', 'notifyDone', 'notifyKimiDone'] as const
 export const DEFAULT_KEEP_DAYS = 7
 
 /** orca.settings.get() 값 검사. src/worker.ts 의 loadKeep·notify 와 같은 규칙:
@@ -137,7 +137,8 @@ export function parsePrefs(v: unknown): Prefs {
   return {
     keepDays: typeof keep === 'number' && Number.isFinite(keep) ? Math.max(0, Math.floor(keep)) : DEFAULT_KEEP_DAYS,
     notifyWaiting: o.notifyWaiting !== false,
-    notifyDone: o.notifyDone === true
+    notifyDone: o.notifyDone === true,
+    notifyKimiDone: o.notifyKimiDone !== false
   }
 }
 
@@ -152,7 +153,7 @@ export function stepKeep(days: number, delta: 1 | -1): number {
 export function prefsSectionHtml(prefs: Prefs, lang: Lang): string {
   const m = t(lang)
   const n = prefs.keepDays
-  const toggle = (key: 'notifyWaiting' | 'notifyDone', label: string, hint: string) =>
+  const toggle = (key: Exclude<keyof Prefs, 'keepDays'>, label: string, hint: string) =>
     `<button type="button" role="switch" class="opt" data-toggle="${key}" aria-checked="${prefs[key]}" aria-labelledby="${key}L" aria-describedby="${key}H">` +
     `<span class="tx"><b id="${key}L">${esc(label)}</b><small id="${key}H">${esc(hint)}</small></span><span class="sw" aria-hidden="true"></span></button>`
   return (
@@ -164,6 +165,7 @@ export function prefsSectionHtml(prefs: Prefs, lang: Lang): string {
     `<section aria-labelledby="notifyT"><h4 id="notifyT">${esc(m.notifyTitle)}</h4>` +
     toggle('notifyWaiting', m.notifyWaitingLabel, m.notifyWaitingHint) +
     toggle('notifyDone', m.notifyDoneLabel, m.notifyDoneHint) +
+    toggle('notifyKimiDone', m.notifyKimiDoneLabel, m.notifyKimiDoneHint) +
     `</section>`
   )
 }

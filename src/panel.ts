@@ -48,8 +48,9 @@ body { padding:10px; box-sizing:border-box; user-select:none; }
 .t-waiting i { background:var(--wait); } .t-stopped i { background:var(--stop); } .t-done i { background:var(--done); } .t-working i { background:var(--work-fg); } .t-idle i { background:var(--idle); }
 #list { display:flex; flex-direction:column; gap:6px; }
 .chip { position:relative; display:flex; align-items:center; gap:8px; padding:4px 10px 4px 5px; border-radius:18px; background:var(--chip); color:var(--chip-fg);
-  border:1.5px solid var(--chip-border); box-shadow:var(--shadow); cursor:pointer; outline:none; }
-.chip:hover { background:var(--chip-hover); } .chip { transition:transform .08s, opacity .12s; } .chip:active { transform:scale(.98); }
+  border:1.5px solid var(--chip-border); box-shadow:var(--shadow); outline:none; }
+.chip[data-open] { cursor:pointer; transition:transform .08s, opacity .12s; }
+.chip[data-open]:hover { background:var(--chip-hover); } .chip[data-open]:active { transform:scale(.98); }
 /* 지금 Orca 에서 보고 있는 워크스페이스의 칩: 배경을 옅게 물들이고 제목 앞에 눈 아이콘. 상태 테두리 색은 그대로 둔다.
    그 가운데 다른 터미널 탭 뒤에 있는 칩(.behind)은 물들임·눈 없이 워크스페이스 이름만 청록색 굵은 글씨로 남긴다 */
 .eye { flex:none; align-self:center; margin-right:-3px; color:var(--view-fg); } .eye svg { display:block; }
@@ -614,7 +615,7 @@ function charClick(t: HTMLElement): boolean {
   const toggle = t.closest<HTMLElement>('[data-toggle]')
   if (toggle) {
     const key = toggle.dataset.toggle
-    if (!prefs || (key !== 'notifyWaiting' && key !== 'notifyDone')) return true
+    if (!prefs || (key !== 'notifyWaiting' && key !== 'notifyDone' && key !== 'notifyKimiDone')) return true
     void savePref(key, !prefs[key])
     document.querySelector<HTMLElement>(`[data-toggle="${key}"]`)?.focus()
     return true

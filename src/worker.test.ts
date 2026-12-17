@@ -1,8 +1,11 @@
 // src/worker.ts 의 activate(orca) 를 가짜 Orca 위에서 돌린다.
 import { assert, hostError, mockHost, mountWorker, test, type MockHost } from 'orca/testing'
+import type { OrcaWorkerApi } from 'orca/worker'
 import type { CliResult } from './cli'
-import * as main from './worker'
-import { CLI, PREVIEW_LINES, projectOf, TIMING, WAIT_LINES } from './worker'
+import activate, { CLI, deactivate, PREVIEW_LINES, projectOf, TIMING, WAIT_LINES } from './worker'
+
+// Keep Orca-only tests independent of any Kimi Work installation on this Mac.
+const main = { default: (orca: OrcaWorkerApi) => activate(orca, null), deactivate }
 
 // 테스트는 실제 orca 명령을 실행하지 않는다. 기본은 "명령을 못 찾음" (= 0.15.1 과 같은 동작).
 // 탭 정보를 쓰는 테스트는 이 안에서 CLI.run 을 바꿨다가 끝에서 NO_CLI 로 되돌린다
